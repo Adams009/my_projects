@@ -179,6 +179,15 @@ function formatDate(value) {
   }).format(new Date(value));
 }
 
+function getTimeGreeting() {
+  const hour = new Date().getHours();
+
+  if (hour >= 5 && hour < 12) return "Good morning";
+  if (hour >= 12 && hour < 17) return "Good afternoon";
+  if (hour >= 17 && hour < 22) return "Good evening";
+  return "Good night";
+}
+
 function getAuthPath() {
   if (window.location.pathname === "/accept-invitation") {
     return "/accept-invitation";
@@ -205,6 +214,7 @@ function getAuthPath() {
 function App() {
   const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
+  const [timeGreeting, setTimeGreeting] = useState(getTimeGreeting);
   const [reports, setReports] = useState([]);
   const [organizations, setOrganizations] = useState([]);
   const [teams, setTeams] = useState([]);
@@ -233,6 +243,14 @@ function App() {
   const [reviewNotes, setReviewNotes] = useState({});
   const [history, setHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setTimeGreeting(getTimeGreeting());
+    }, 60_000);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
   const [historyError, setHistoryError] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -1678,9 +1696,10 @@ function App() {
     }
   }
 
-  const scopedReports = view === "staff"
-    ? reports.filter((report) => report.organizationId === user?.organizationId)
-    : reports;
+  const scopedReports =
+    view === "staff"
+      ? reports.filter((report) => report.organizationId === user?.organizationId)
+      : reports.filter((report) => report.reporterId === user?.id);
   const activeReports = scopedReports.filter(
     (report) => !["CLOSED", "VERIFIED"].includes(report.status),
   );
@@ -2505,7 +2524,9 @@ function App() {
           <>
             <section className="welcome">
               <div>
-                <p className="eyebrow">Good morning, {user.firstName || "there"}</p>
+                <p className="eyebrow">
+                  {timeGreeting}, {user.firstName || "there"}
+                </p>
                 <h1>Make your organization better, one report at a time.</h1>
                 <p className="welcome-copy">
                   Tell us what needs attention. CivicFix helps the right team
@@ -2745,7 +2766,7 @@ function App() {
 
             {loading ? (
               <div className="empty-state">Loading your reports...</div>
-            ) : reports.length === 0 ? (
+            ) : scopedReports.length === 0 ? (
               <div className="empty-state">
                 <span className="empty-icon">✦</span>
                 <strong>No reports yet</strong>
@@ -2753,7 +2774,7 @@ function App() {
               </div>
             ) : (
               <div className="report-list">
-                {reports.map((report) => (
+                {scopedReports.map((report) => (
                   <button
                     className="report-card report-card-button"
                     key={report.id}
